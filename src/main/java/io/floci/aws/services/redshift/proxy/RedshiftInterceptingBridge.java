@@ -1226,8 +1226,21 @@ public class RedshiftInterceptingBridge {
             OutputStream clientOut = client.getOutputStream();
             byte[] buffer = new byte[8192];
             while (true) {
-                backendLock.lockInterruptibly();
+                // With no response pending, stay off the backend lock so a waiting exchange is not held up by
+                // the blocking read; poll for unsolicited messages (notices) without blocking.
+                boolean idle = pumpBetweenMessages
+                        && !coordinator.awaitBusy(PUMP_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                if (idle) {
+                    if (!backendLock.tryLock()) {
+                        continue;
+                    }
+                } else {
+                    backendLock.lockInterruptibly();
+                }
                 try {
+                    if (idle && backendIn.available() == 0) {
+                        continue;
+                    }
                     int read;
                     try {
                         read = backendIn.read(buffer);
