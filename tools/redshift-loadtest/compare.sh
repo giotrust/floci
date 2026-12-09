@@ -7,7 +7,11 @@ cd "$(dirname "$0")"
 image=$1; shift
 name=floci-loadtest
 export PGPASSWORD=Loadtest1
-cleanup() { docker ps -aq --filter name=loadtest | xargs -r docker rm -f >/dev/null 2>&1; }
+# Only this script's floci and the containers it started in its namespace.
+cleanup() {
+  docker rm -f $name >/dev/null 2>&1
+  docker ps -aq --filter label=floci_namespace=loadtest | xargs -r docker rm -f >/dev/null 2>&1
+}
 trap cleanup EXIT
 cleanup
 

@@ -130,6 +130,16 @@ final class BackendResponseCoordinator {
         }
     }
 
+    /** {@code true} while a backend response is expected, without waiting. */
+    boolean isBusy() {
+        lock.lock();
+        try {
+            return !pending.isEmpty() || closed;
+        } finally {
+            lock.unlock();
+        }
+    }
+
     boolean awaitSyncTurn(Ticket ticket, long timeout, TimeUnit unit) throws InterruptedException {
         long remaining = unit.toNanos(timeout);
         lock.lockInterruptibly();

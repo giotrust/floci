@@ -1238,6 +1238,10 @@ public class RedshiftInterceptingBridge {
                     backendLock.lockInterruptibly();
                 }
                 try {
+                    // A backend-owned exchange can answer the pending response while the pump waits for the lock.
+                    if (pumpBetweenMessages && !idle) {
+                        idle = !coordinator.isBusy();
+                    }
                     if (idle && backendIn.available() == 0) {
                         continue;
                     }
